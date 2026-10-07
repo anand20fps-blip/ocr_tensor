@@ -23,9 +23,32 @@ _FOLD = {
 }
 
 
+_NUMBER_CHARS = set("0123456789Il|OoSsGgZzBb")
+_NUMBER_MAP = str.maketrans(
+    {
+        "I": "1",
+        "l": "1",
+        "|": "1",
+        "i": "1",
+        "O": "0",
+        "o": "0",
+        "S": "5",
+        "s": "5",
+        "G": "6",
+        "g": "6",
+        "Z": "2",
+        "z": "2",
+        "B": "8",
+        "b": "8",
+    }
+)
+_ROMAN = set("IVXLCDMivxlcdm")
+
+
 def repair_word(word: str) -> str:
     if not word:
         return word
+    word = _repair_number(word)
     word = _fold_false_marks(word)
     word = _repair_digits(word)
     word = _repair_i_onset(word)
@@ -33,6 +56,48 @@ def repair_word(word: str) -> str:
     if " " in word:
         return " ".join(_repair_case(part) for part in word.split(" "))
     return _repair_case(word)
+
+
+def _repair_number(word: str) -> str:
+    """1/I/l and 0/O inside a number, on any page. A lone I stays a word."""
+    roman = _repair_roman(word)
+    if roman != word:
+        return roman
+    punct = ""
+    body = word
+    if len(word) >= 2 and word[-1] in ".)":
+        punct = word[-1]
+        body = word[:-1]
+    # "1." read as "I." is a list marker. The word "I" has no dot.
+    if punct and body in ("I", "l", "|"):
+        return "1" + punct
+    if len(body) > 8 or any(ch not in _NUMBER_CHARS for ch in body):
+        return word
+    digits = sum(ch.isdigit() for ch in body)
+    if digits == 0:
+        if 2 <= len(body) <= 4 and any(ch in "Oo" for ch in body) and all(ch in "IlOo0" for ch in body):
+            return body.translate(_NUMBER_MAP) + punct
+        return word
+    return body.translate(_NUMBER_MAP) + punct
+
+
+def _repair_roman(word: str) -> str:
+    """viii read as v111. Only when the other letters are already roman."""
+    if len(word) < 2 or not any(ch in "1l" for ch in word):
+        return word
+    letters = [ch for ch in word if ch.isalpha()]
+    if not letters or any(ch not in _ROMAN for ch in letters):
+        return word
+    if not any(ch.upper() in "VXLCDM" for ch in letters):
+        return word
+    lower = letters[0].islower()
+    out = []
+    for ch in word:
+        if ch in "1l":
+            out.append("i" if lower else "I")
+        else:
+            out.append(ch)
+    return "".join(out)
 
 
 def _repair_i_onset(word: str) -> str:

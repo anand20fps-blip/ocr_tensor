@@ -9,6 +9,7 @@ from ocr_tensor.assemble import Word
 from ocr_tensor.crnn import recognize_words
 from ocr_tensor.docx_out import write_outputs
 from ocr_tensor.layout import PageLayout, build_page
+from ocr_tensor.marks import BULLET, bullet_indexes
 from ocr_tensor.raster import load_pages
 from ocr_tensor.segment import word_boxes
 
@@ -45,13 +46,19 @@ def convert_file(
         if yolo is not None and not regions:
             print("  YOLO12 found no text regions on this page.", flush=True)
         boxes = word_boxes(image, regions)
-        crops = [box.crop(image) for box in boxes]
+        bullets = bullet_indexes(image, boxes)
+        crops = [box.crop(image) for index, box in enumerate(boxes) if index not in bullets]
         recognized = recognize_words(crops, weights=crnn_weights) if crops else []
-        words = [
-            Word(text=text, conf=conf, box=box)
-            for box, (text, conf) in zip(boxes, recognized)
-            if text and conf >= min_conf
-        ]
+        words = []
+        cursor = 0
+        for index, box in enumerate(boxes):
+            if index in bullets:
+                words.append(Word(text=BULLET, conf=1.0, box=box))
+                continue
+            text, conf = recognized[cursor]
+            cursor += 1
+            if text and conf >= min_conf:
+                words.append(Word(text=text, conf=conf, box=box))
         print(f"  {len(words)} words", flush=True)
         layout = build_page(words, image.shape[1], image.shape[0], dpi)
         layouts.append(layout)
