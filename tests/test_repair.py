@@ -29,6 +29,28 @@ def test_repairs_numbers_without_touching_words():
     assert repair_word("IS") == "IS"
 
 
+def test_repairs_italic_lookalikes_and_keeps_hyphens():
+    assert repair_word("awd") == "and"
+    assert repair_word("uithin") == "within"
+    assert repair_word("Interrelatiow") == "Interrelation"
+    assert repair_word("Nonv\u00a1olence") == "Nonviolence"
+    assert repair_word("Ruether\u02cc") == "Ruether,"
+    assert repair_word("kv") == "in"
+    assert repair_word("BeingofEarth") == "Being of Earth"
+    assert repair_word("Ecology:a") == "Ecology: a"
+    assert repair_word("offer") == "offer"
+    assert repair_word("Reuealed") == "Revealed"
+    assert repair_word("Deeds,,") == "Deeds,"
+
+
+def test_joins_hyphen_and_punctuation():
+    from ocr_tensor.layout import join_tokens
+
+    assert join_tokens(["Chris-", "topher"]) == "Chris-topher"
+    assert join_tokens(["Deeds", ","]) == "Deeds,"
+    assert join_tokens(["Well-Being", "of"]) == "Well-Being of"
+
+
 def test_keeps_real_accents_and_names():
     assert "\u00e9" in repair_word("D\u00e9sir\u00e9")
     assert repair_word("V\u00e1clav") == "V\u00e1clav"

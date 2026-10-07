@@ -7,6 +7,8 @@ the word is plain Latin.
 
 from __future__ import annotations
 
+import re
+
 _BASIC = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789")
 _TURKISH = set("\u00e7\u011f\u0131\u0130\u00f6\u015f\u00fc\u00c7\u011e\u00d6\u015e\u00dc")
 _POLISH = set("\u0105\u0107\u0119\u0142\u0144\u00f3\u015b\u017a\u017c\u0104\u0106\u0118\u0141\u0143\u00d3\u015a\u0179\u017b")
@@ -45,9 +47,24 @@ _NUMBER_MAP = str.maketrans(
 _ROMAN = set("IVXLCDMivxlcdm")
 
 
+_WHOLE = {
+    "awd": "and",
+    "Awd": "And",
+    "AWD": "AND",
+    "uithin": "within",
+    "Uithin": "Within",
+    "kv": "in",
+    "Kv": "In",
+    "Reuealed": "Revealed",
+    "reuealed": "revealed",
+}
+
+
 def repair_word(word: str) -> str:
     if not word:
         return word
+    word = _repair_shapes(word)
+    word = re.sub(r"([,.;:])\1+", r"\1", word)
     word = _repair_number(word)
     word = _fold_false_marks(word)
     word = _repair_digits(word)
@@ -56,6 +73,27 @@ def repair_word(word: str) -> str:
     if " " in word:
         return " ".join(_repair_case(part) for part in word.split(" "))
     return _repair_case(word)
+
+
+def _repair_shapes(word: str) -> str:
+    """Italic lookalikes that are the same on every page, not one book."""
+    if word in _WHOLE:
+        return _WHOLE[word]
+    chars: list[str] = []
+    for index, ch in enumerate(word):
+        prev = word[index - 1] if index else ""
+        nxt = word[index + 1] if index + 1 < len(word) else ""
+        if ch == "\u00a1" and (prev.isalpha() or nxt.isalpha()):
+            chars.append("i")
+        elif ch in "\u02cc\u00b8" and not nxt.isalnum():
+            chars.append(",")
+        else:
+            chars.append(ch)
+    fixed = "".join(chars)
+    if len(fixed) > 5 and fixed.lower().endswith("tiow"):
+        ending = "tion" if fixed[-1].islower() else "TION"
+        fixed = fixed[:-4] + ending
+    return fixed
 
 
 def _repair_number(word: str) -> str:
@@ -110,13 +148,13 @@ def _repair_i_onset(word: str) -> str:
 
 
 def _split_of(word: str) -> str:
-    """Split of+word when the scan left no space. Keep offer, office, often."""
+    """Split of+Word and punctuation stuck to the next word. Keep offer, office."""
+    word = re.sub(r"(?<=[a-z])of(?=[A-Z])", " of ", word)
+    word = re.sub(r"([,.:;])(?=[A-Za-z0-9])", r"\1 ", word)
     lower = word.lower()
-    if lower.startswith("off") or lower.startswith("often") or lower.startswith("of"):
-        if lower.startswith("off") or lower.startswith("often") or len(word) <= 2:
-            return word
-        if lower.startswith("of"):
-            return word[:2] + " " + word[2:]
+    if lower.startswith("of") and not lower.startswith(("off", "often")) and len(word) > 2:
+        if word[2:3].isalpha():
+            word = word[:2] + " " + word[2:]
     return word
 
 

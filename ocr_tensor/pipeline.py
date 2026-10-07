@@ -10,6 +10,7 @@ from ocr_tensor.crnn import recognize_words
 from ocr_tensor.docx_out import write_outputs
 from ocr_tensor.layout import PageLayout, build_page
 from ocr_tensor.marks import BULLET, bullet_indexes
+from ocr_tensor.punct import polish_words
 from ocr_tensor.raster import load_pages
 from ocr_tensor.segment import word_boxes
 
@@ -59,6 +60,7 @@ def convert_file(
             cursor += 1
             if text and conf >= min_conf:
                 words.append(Word(text=text, conf=conf, box=box))
+        words = polish_words(image, words)
         print(f"  {len(words)} words", flush=True)
         layout = build_page(words, image.shape[1], image.shape[0], dpi)
         layouts.append(layout)

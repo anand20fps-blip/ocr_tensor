@@ -68,7 +68,7 @@ class _Frag:
 
     @property
     def text(self) -> str:
-        return " ".join(word.text for word in self.words if word.text).strip()
+        return join_tokens(word.text for word in self.words if word.text)
 
 
 def _fragments(words: list[Word], page_w: int) -> tuple[list[_Frag], int, int | None]:
@@ -293,15 +293,35 @@ def _align(line: _Frag, left: int, right: int, width: int) -> str:
     return "left"
 
 
+def join_tokens(tokens) -> str:
+    """Keep hyphens and stick punctuation to the word before it."""
+    out = ""
+    for token in tokens:
+        if not token:
+            continue
+        if not out:
+            out = token
+            continue
+        if token[:1] in ",.;:)]":
+            while token and out.endswith(token[0]):
+                token = token[1:]
+            out += token
+        elif out.endswith("-"):
+            out += token
+        else:
+            out += " " + token
+    return out.strip()
+
+
 def _paragraphs(lines: list[VisualLine]) -> list[str]:
     """Join wrapped lines. A large gap before a line starts a new paragraph."""
     groups: list[list[str]] = []
     current: list[str] = []
     for line in lines:
         if line.space_before_pt > 8 and current:
-            groups.append(current)
+            groups.append(join_tokens(current))
             current = []
         current.append(line.text)
     if current:
-        groups.append(current)
-    return [" ".join(group) for group in groups]
+        groups.append(join_tokens(current))
+    return groups

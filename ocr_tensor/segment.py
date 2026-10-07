@@ -62,12 +62,15 @@ def _words_in_image(image: np.ndarray) -> list[Box]:
     if not components:
         return []
     heights = sorted(b.h for b in components)
-    median_h = heights[len(heights) // 2]
+    # Small dots pull the median down and then letter gaps look like word spaces.
+    median_h = heights[min(len(heights) - 1, int(len(heights) * 0.65))]
     min_h = max(8, int(median_h * 0.45))
     glyphs = [b for b in components if b.h >= min_h]
     if not glyphs:
         return []
-    return _reading_order(_group_glyphs_into_words(glyphs, median_h))
+    words = _group_glyphs_into_words(glyphs, median_h)
+    words = _split_internal_spaces(binary, words)
+    return _reading_order(words)
 
 
 def _group_glyphs_into_words(glyphs: list[Box], median_h: int) -> list[Box]:
@@ -105,6 +108,47 @@ def _word_gap_limit(gaps: list[int], median_h: int) -> int:
     adaptive = max(2, int(round(typical * 2.2)))
     cap = max(3, int(median_h * 0.35))
     return min(adaptive, cap)
+
+
+def _split_internal_spaces(binary: np.ndarray, words: list[Box]) -> list[Box]:
+    """Break a box when a gap inside it is a word space, not a letter space."""
+    split: list[Box] = []
+    for word in words:
+        crop = binary[word.y : word.y + word.h, word.x : word.x + word.w]
+        if crop.size == 0 or word.w < 12:
+            split.append(word)
+            continue
+        ink = (crop > 0).any(axis=0)
+        gaps: list[tuple[int, int]] = []
+        start = None
+        for index, filled in enumerate(ink):
+            if not filled and start is None:
+                start = index
+            elif filled and start is not None:
+                if index - start >= 4 and start > 1 and index < word.w - 1:
+                    gaps.append((start, index - start))
+                start = None
+        if not gaps:
+            split.append(word)
+            continue
+        widest = max(length for _, length in gaps)
+        limit = max(8, int(word.h * 0.25))
+        others = sorted(length for _, length in gaps if length < widest)
+        if others and widest < others[len(others) // 2] * 2.2:
+            split.append(word)
+            continue
+        if widest < limit:
+            split.append(word)
+            continue
+        cuts = [0]
+        for start, length in gaps:
+            if length >= limit:
+                cuts.append(start + length // 2)
+        cuts.append(word.w)
+        for left, right in zip(cuts, cuts[1:]):
+            if right - left >= 3:
+                split.append(Box(word.x + left, word.y, right - left, word.h))
+    return split
 
 
 def _union(boxes: list[Box]) -> Box:
@@ -184,8 +228,8 @@ def _reading_order(boxes: list[Box]) -> list[Box]:
 
 def _cluster_lines(boxes: list[Box]) -> list[list[Box]]:
     heights = sorted(b.h for b in boxes)
-    median_h = heights[len(heights) // 2]
-    tol = max(6, int(median_h * 0.55))
+    median_h = heights[min(len(heights) - 1, int(len(heights) * 0.65))]
+    tol = max(6, int(median_h * 0.6))
     page_w = max(b.x + b.w for b in boxes)
     # A column gutter is much wider than the space between words.
     split_gap = max(int(median_h * 2.4), int(page_w * 0.045))
