@@ -1,3 +1,4 @@
 [2026-10-07 15:58:44] [dc4a573] feat: Add TensorFlow OCR that reads scanned pages into DOCX. Latin CRNN, page segmentation, and lookalike repair. Ecology matches about 94 percent of the Abby words once case and accents are ignored.
 [2026-10-07 16:16:06] [48f1766] feat: Keep PDF columns and alignment in the DOCX. A wide vertical gutter stays as side-by-side columns, and centered or indented lines keep that placement.
 [2026-10-07 16:36:41] [3baa1d0] fix: Read bullets and digit lookalikes on any page. A small round mark at the start of a line stays a bullet, and 1/I and 0/O inside a number are put back.
+[2026-10-07 16:40:00] [97336e9] fix: Keep filled discs as bullets and leave thinner marks as letters. A note number is not solid enough to be treated as a bullet.
