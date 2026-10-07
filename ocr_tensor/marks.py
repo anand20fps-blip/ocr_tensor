@@ -43,7 +43,8 @@ def _round_mark(image: np.ndarray, box: Box, median_h: int) -> bool:
     if count < 6:
         return False
     fill = count / float(ink.size)
-    if fill < 0.28 or fill > 0.9:
+    # A printed bullet is a filled disc. A digit or letter leaves more white.
+    if fill < 0.55 or fill > 0.9:
         return False
     ys, xs = np.nonzero(ink)
     cy = float(ys.mean())
