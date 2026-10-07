@@ -184,7 +184,11 @@ def _reading_order(boxes: list[Box]) -> list[Box]:
 
 def _cluster_lines(boxes: list[Box]) -> list[list[Box]]:
     heights = sorted(b.h for b in boxes)
-    tol = max(6, int(heights[len(heights) // 2] * 0.55))
+    median_h = heights[len(heights) // 2]
+    tol = max(6, int(median_h * 0.55))
+    page_w = max(b.x + b.w for b in boxes)
+    # A column gutter is much wider than the space between words.
+    split_gap = max(int(median_h * 2.4), int(page_w * 0.045))
     remaining = sorted(boxes, key=lambda b: (b.y, b.x))
     lines: list[list[Box]] = []
     while remaining:
@@ -200,7 +204,15 @@ def _cluster_lines(boxes: list[Box]) -> list[list[Box]]:
             else:
                 still.append(box)
         remaining = still
-        lines.append(line)
+        ordered = sorted(line, key=lambda b: b.x)
+        group = [ordered[0]]
+        for prev, box in zip(ordered, ordered[1:]):
+            if box.x - (prev.x + prev.w) > split_gap:
+                lines.append(group)
+                group = [box]
+            else:
+                group.append(box)
+        lines.append(group)
     return lines
 
 

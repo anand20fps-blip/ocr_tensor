@@ -14,41 +14,18 @@ class Word:
     box: Box
 
 
-def page_text(words: list[Word]) -> str:
-    """Join words that are already in reading order.
+def page_text(words: list[Word], *, page_w: int | None = None, page_h: int | None = None, dpi: int = 300) -> str:
+    """Reading order from word positions, not from the order words were passed.
 
-    Consecutive words on the same baseline stay on one line. A larger vertical
-    gap starts a new paragraph. Order is not re-sorted, so a two-column page
-    stays column by column.
+    A wide empty gutter keeps columns apart. A larger vertical gap starts a
+    new paragraph.
     """
     if not words:
         return ""
-    heights = sorted(w.box.h for w in words)
-    median_h = heights[len(heights) // 2]
-    tol = max(6, int(median_h * 0.55))
-    lines: list[list[Word]] = [[words[0]]]
-    for prev, word in zip(words, words[1:]):
-        prev_cy = prev.box.y + prev.box.h / 2
-        cy = word.box.y + word.box.h / 2
-        if abs(cy - prev_cy) <= tol and word.box.x >= prev.box.x - 4:
-            lines[-1].append(word)
-        else:
-            lines.append([word])
+    if page_w is None:
+        page_w = max(word.box.x + word.box.w for word in words) + 8
+    if page_h is None:
+        page_h = max(word.box.y + word.box.h for word in words) + 8
+    from ocr_tensor.layout import build_page
 
-    paragraphs: list[str] = []
-    current: list[str] = []
-    prev_bottom: int | None = None
-    for line in lines:
-        top = min(w.box.y for w in line)
-        bottom = max(w.box.y + w.box.h for w in line)
-        text = " ".join(w.text for w in line if w.text)
-        if not text:
-            continue
-        if prev_bottom is not None and top - prev_bottom > median_h * 1.2 and current:
-            paragraphs.append(" ".join(current))
-            current = []
-        current.append(text)
-        prev_bottom = bottom
-    if current:
-        paragraphs.append(" ".join(current))
-    return "\n\n".join(paragraphs)
+    return build_page(words, page_w, page_h, dpi).text()

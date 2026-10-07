@@ -5,9 +5,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from ocr_tensor.assemble import Word, page_text
+from ocr_tensor.assemble import Word
 from ocr_tensor.crnn import recognize_words
 from ocr_tensor.docx_out import write_outputs
+from ocr_tensor.layout import PageLayout, build_page
 from ocr_tensor.raster import load_pages
 from ocr_tensor.segment import word_boxes
 
@@ -37,6 +38,7 @@ def convert_file(
         images = images[:max_pages]
     yolo = _maybe_yolo(detector, yolo_weights, yolo_conf)
     texts: list[str] = []
+    layouts: list[PageLayout] = []
     for index, image in enumerate(images, start=1):
         print(f"Page {index}/{len(images)}", flush=True)
         regions = yolo.regions(image) if yolo is not None else None
@@ -51,13 +53,16 @@ def convert_file(
             if text and conf >= min_conf
         ]
         print(f"  {len(words)} words", flush=True)
-        texts.append(page_text(words))
+        layout = build_page(words, image.shape[1], image.shape[0], dpi)
+        layouts.append(layout)
+        texts.append(layout.text())
     files = write_outputs(
         texts,
         output_dir,
         source.stem,
         write_txt=write_txt,
         write_docx=write_docx,
+        layouts=layouts,
     )
     return ConvertResult(pages=texts, files=files)
 
