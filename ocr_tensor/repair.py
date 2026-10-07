@@ -47,19 +47,6 @@ _NUMBER_MAP = str.maketrans(
 _ROMAN = set("IVXLCDMivxlcdm")
 
 
-_WHOLE = {
-    "awd": "and",
-    "Awd": "And",
-    "AWD": "AND",
-    "uithin": "within",
-    "Uithin": "Within",
-    "kv": "in",
-    "Kv": "In",
-    "Reuealed": "Revealed",
-    "reuealed": "revealed",
-}
-
-
 def repair_word(word: str) -> str:
     if not word:
         return word
@@ -69,16 +56,14 @@ def repair_word(word: str) -> str:
     word = _fold_false_marks(word)
     word = _repair_digits(word)
     word = _repair_i_onset(word)
-    word = _split_of(word)
+    word = _split_stuck_punctuation(word)
     if " " in word:
         return " ".join(_repair_case(part) for part in word.split(" "))
     return _repair_case(word)
 
 
 def _repair_shapes(word: str) -> str:
-    """Italic lookalikes that are the same on every page, not one book."""
-    if word in _WHOLE:
-        return _WHOLE[word]
+    """A mark is a letter or a comma from the marks beside it, not from a word list."""
     chars: list[str] = []
     for index, ch in enumerate(word):
         prev = word[index - 1] if index else ""
@@ -89,11 +74,7 @@ def _repair_shapes(word: str) -> str:
             chars.append(",")
         else:
             chars.append(ch)
-    fixed = "".join(chars)
-    if len(fixed) > 5 and fixed.lower().endswith("tiow"):
-        ending = "tion" if fixed[-1].islower() else "TION"
-        fixed = fixed[:-4] + ending
-    return fixed
+    return "".join(chars)
 
 
 def _repair_number(word: str) -> str:
@@ -139,23 +120,15 @@ def _repair_roman(word: str) -> str:
 
 
 def _repair_i_onset(word: str) -> str:
-    """English has no ln/ls/lt onsets. Those are i read as l."""
+    """A leading l before a consonant is the stem of i, from the letter shape."""
     if len(word) >= 2 and word[0] == "l" and word[1].isalpha() and word[1].lower() not in "aeiouy":
-        word = "i" + word[1:]
-    if word.lower().startswith("frst"):
-        word = word[0] + "i" + word[1:]
+        return "i" + word[1:]
     return word
 
 
-def _split_of(word: str) -> str:
-    """Split of+Word and punctuation stuck to the next word. Keep offer, office."""
-    word = re.sub(r"(?<=[a-z])of(?=[A-Z])", " of ", word)
-    word = re.sub(r"([,.:;])(?=[A-Za-z0-9])", r"\1 ", word)
-    lower = word.lower()
-    if lower.startswith("of") and not lower.startswith(("off", "often")) and len(word) > 2:
-        if word[2:3].isalpha():
-            word = word[:2] + " " + word[2:]
-    return word
+def _split_stuck_punctuation(word: str) -> str:
+    """A comma or colon glued to the next letter is still punctuation."""
+    return re.sub(r"([,.:;])(?=[A-Za-z0-9])", r"\1 ", word)
 
 
 def _fold_false_marks(word: str) -> str:
