@@ -18,7 +18,7 @@ from ocr_tensor.latin_crnn import _decode, _get_model, fit_image
 from ocr_tensor.repair import repair_word
 from ocr_tensor.segment import word_boxes
 
-PDF = r"D:\ocr\test data\Buswell_text-printer-file_April2024-reprint.pdf"
+PDF = r"D:\ocr\datasets\test_data\Buswell_text-printer-file_April2024-reprint.pdf"
 DPI = 300
 TOKEN = re.compile(r"[0-9A-Za-z\u00c0-\u024f\u1e00-\u1eff']+")
 ACCENT = re.compile(r"[\u00c0-\u024f\u1e00-\u1eff]")

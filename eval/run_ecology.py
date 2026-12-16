@@ -15,7 +15,7 @@ from ocr_tensor.crnn import recognize_words
 from ocr_tensor.docx_out import _write_docx
 from ocr_tensor.segment import word_boxes
 
-PDF = Path(r"D:\ocr\ING_4503\Ecology.pdf")
+PDF = Path(r"D:\ocr\datasets\ING_4503\Ecology.pdf")
 ABBY = Path(r"D:\ocr\pdf_to_document\output\Ecology_abby_review\ocr_b\Ecology.txt")
 OUT = Path(r"D:\ocr\ocr_tensor\output\Ecology_from_p2")
 DPI = 300
